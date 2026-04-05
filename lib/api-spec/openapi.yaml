@@ -1,0 +1,357 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Passport Scanner and Google Sheets API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: passport
+    description: Passport scanning and OCR
+  - name: sheets
+    description: Google Sheets integration
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /passport/scan:
+    post:
+      operationId: scanPassport
+      tags: [passport]
+      summary: Scan passport image
+      description: Upload a passport image and extract data fields using AI OCR
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Passport image file
+      responses:
+        "200":
+          description: Extracted passport data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassportData"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sheets/list:
+    get:
+      operationId: listSheets
+      tags: [sheets]
+      summary: List Google Sheets
+      description: List available Google Sheets for the connected account
+      responses:
+        "200":
+          description: List of available sheets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SheetListResponse"
+        "401":
+          description: Not connected to Google Sheets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sheets/{spreadsheetId}/tabs:
+    get:
+      operationId: getSheetTabs
+      tags: [sheets]
+      summary: Get sheet tabs
+      description: Get all tabs/worksheets in a spreadsheet
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of sheet tabs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SheetTabsResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sheets/{spreadsheetId}/headers:
+    get:
+      operationId: getSheetHeaders
+      tags: [sheets]
+      summary: Get sheet headers
+      description: Get column headers from the first row of a sheet
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sheetName
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Column headers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SheetHeadersResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sheets/{spreadsheetId}/append:
+    post:
+      operationId: appendToSheet
+      tags: [sheets]
+      summary: Append row to sheet
+      description: Append passenger data to a Google Sheet
+      parameters:
+        - name: spreadsheetId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppendRowRequest"
+      responses:
+        "200":
+          description: Row appended successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppendRowResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sheets/status:
+    get:
+      operationId: getSheetsStatus
+      tags: [sheets]
+      summary: Get Google Sheets connection status
+      description: Check if Google Sheets is connected
+      responses:
+        "200":
+          description: Connection status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SheetsStatusResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    PassportData:
+      type: object
+      properties:
+        surname:
+          type: string
+          description: Surname / family name
+        givenNames:
+          type: string
+          description: Given names / first name
+        passportNumber:
+          type: string
+          description: Passport number
+        nationality:
+          type: string
+          description: Nationality
+        dateOfBirth:
+          type: string
+          description: Date of birth (DD/MM/YYYY)
+        sex:
+          type: string
+          description: Sex (M/F)
+        placeOfBirth:
+          type: string
+          description: Place of birth
+        dateOfIssue:
+          type: string
+          description: Date of issue (DD/MM/YYYY)
+        dateOfExpiry:
+          type: string
+          description: Date of expiry (DD/MM/YYYY)
+        issuingAuthority:
+          type: string
+          description: Issuing authority / country
+        mrzLine1:
+          type: string
+          description: Machine readable zone line 1
+        mrzLine2:
+          type: string
+          description: Machine readable zone line 2
+        confidence:
+          type: number
+          description: Confidence score 0-1
+      required: []
+
+    SheetInfo:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+
+    SheetListResponse:
+      type: object
+      properties:
+        sheets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SheetInfo"
+      required:
+        - sheets
+
+    SheetTab:
+      type: object
+      properties:
+        title:
+          type: string
+        index:
+          type: number
+      required:
+        - title
+        - index
+
+    SheetTabsResponse:
+      type: object
+      properties:
+        tabs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SheetTab"
+      required:
+        - tabs
+
+    SheetHeadersResponse:
+      type: object
+      properties:
+        headers:
+          type: array
+          items:
+            type: string
+        sheetName:
+          type: string
+      required:
+        - headers
+        - sheetName
+
+    AppendRowRequest:
+      type: object
+      properties:
+        sheetName:
+          type: string
+        rowData:
+          type: object
+          additionalProperties:
+            type: string
+          description: Key-value map of column header to value
+      required:
+        - rowData
+
+    AppendRowResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        updatedRange:
+          type: string
+        updatedRows:
+          type: number
+      required:
+        - success
+
+    SheetsStatusResponse:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        message:
+          type: string
+      required:
+        - connected
+        - message
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
